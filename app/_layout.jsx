@@ -7,8 +7,10 @@ import * as Font from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 
 // Import our components and theme
-import SplashScreenComponent from "../Components/SplashScreen";
+import SplashScreenComponent from "../Components/SimpleSplashScreen";
 import AuthWrapper from "../Components/AuthWrapper";
+import FloatingCartSection from "../Components/FloatingCartSection";
+import FloatingOrderSection from "../Components/FloatingOrderSection";
 import theme from "../utils/Theme";
 
 // Prevent the splash screen from auto-hiding
@@ -87,7 +89,35 @@ export default function RootLayout() {
               headerShown: false, // Hide header for auth screens
             }}
           />
+          <Stack.Screen
+            name="(profile)"
+            options={{
+              headerShown: false, // Hide header for auth screens
+            }}
+          />
+          <Stack.Screen
+            name="(category)"
+            options={{
+              headerShown: false, // Hide header for auth screens
+            }}
+          />
+          <Stack.Screen
+            name="(cart)"
+            options={{
+              headerShown: false, // Hide header for cart screens
+            }}
+          />
+          <Stack.Screen
+            name="(order)"
+            options={{
+              headerShown: false, // Hide header for order screens
+            }}
+          />
         </Stack>
+
+        {/* Floating Sections - Show cart OR order, not both */}
+        <FloatingOrderSection />
+        <FloatingCartSection />
       </View>
     </SafeAreaProvider>
   );

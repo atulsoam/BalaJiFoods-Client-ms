@@ -1,42 +1,227 @@
-import React, { useEffect, useRef } from "react";
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useAuth, useAuthStore } from "../Store/authstore";
 import theme from "../utils/Theme";
 
+// Import new components
+import { CategoryList, QuickActionsGrid } from "../Components/UI";
+import ModernHeader from "../Components/UI/ModernHeader";
+import StickySearch from "../Components/UI/StickySearch";
+import {
+  TrendingSection,
+  RecommendedSection,
+  DealsSection,
+} from "../Components/Home";
+
+// Import data service
+import dataService from "../services/dataService";
+
 const MainScreen = () => {
   const router = useRouter();
-  // Simplified auth check to debug infinite loop
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
-  console.log(user);
-  
   const isLoading = useAuthStore((state) => state.isLoading);
   const justLoggedIn = useRef(false);
+
+  // State for components
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [categories, setCategories] = useState([]);
+  const [trendingItems, setTrendingItems] = useState([]);
+  const [recommendedItems, setRecommendedItems] = useState([]);
+  const [dealItems, setDealItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [showStickySearch, setShowStickySearch] = useState(false);
+
+  // Load initial data
+  useEffect(() => {
+    loadInitialData();
+  }, []);
+
+  // Add a manual refresh function for testing
+  const handleRefreshCategories = async () => {
+    console.log("🔄 Manual refresh triggered");
+    setLoading(true);
+    try {
+      const result = await dataService.getCategories();
+      console.log("🔄 Manual refresh result:", result);
+      if (result.success) {
+        setCategories(result.data);
+        console.log(
+          "✅ Categories manually refreshed:",
+          result.data.length,
+          "items"
+        );
+      }
+    } catch (error) {
+      console.error("❌ Manual refresh error:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadInitialData = async () => {
+    try {
+      setLoading(true);
+      console.log("🔄 Loading initial data...");
+
+      // Load data concurrently
+      const [categoriesResult, trendingResult, recommendedResult, dealsResult] =
+        await Promise.all([
+          dataService.getCategories(),
+          dataService.getTrendingProducts(),
+          dataService.getRecommendedProducts(),
+          dataService.getDealsProducts(),
+        ]);
+
+      console.log("📊 Categories result:", categoriesResult);
+
+      if (categoriesResult.success) {
+        setCategories(categoriesResult.data);
+        console.log(
+          "✅ Categories loaded:",
+          categoriesResult.data.length,
+          "items"
+        );
+      } else {
+        console.error("❌ Failed to load categories:", categoriesResult.error);
+      }
+
+      if (trendingResult.success) {
+        setTrendingItems(trendingResult.data);
+      }
+      if (recommendedResult.success) {
+        setRecommendedItems(recommendedResult.data);
+      }
+      if (dealsResult.success) {
+        setDealItems(dealsResult.data);
+      }
+    } catch (error) {
+      console.error("❌ Error loading initial data:", error);
+    } finally {
+      setLoading(false);
+      console.log("✅ Initial data loading completed");
+    }
+  };
+
+  // Quick actions for home screen with conditional logic
+  const quickActions = [
+    {
+      id: 1,
+      title: "Live Order",
+      subtitle: "Track your order",
+      icon: "bicycle-outline",
+      color: "#4ECDC4",
+      badge: "Live",
+      disabled: false, // Enable this if user has active order
+    },
+    {
+      id: 2,
+      title: "Cart",
+      subtitle: "View your items",
+      icon: "cart-outline",
+      color: "#FF6B35",
+      badge: "3", // Show cart count if items exist
+      disabled: false,
+    },
+  ];
 
   // Handle authentication state changes with navigation guard
   useEffect(() => {
     if (isAuthenticated) {
-      // User just logged in, prevent immediate redirect
       justLoggedIn.current = true;
-      // Reset the flag after a delay
       setTimeout(() => {
         justLoggedIn.current = false;
       }, 2000);
     } else if (!isLoading && !isAuthenticated && !justLoggedIn.current) {
-      // Only redirect if not authenticated, not loading, and didn't just log in
       const timeoutId = setTimeout(() => {
         router.replace("/(auth)/PhoneInputScreen");
       }, 1000);
-
       return () => clearTimeout(timeoutId);
     }
   }, [isAuthenticated, isLoading]);
 
-  const navigateToAuth = () => {
-    router.push("/(auth)/PhoneInputScreen");
+  // Event handlers
+  const handleLocationPress = () => {
+    console.log("Location pressed");
+    // Navigate to location selection
+  };
+
+  const handleProfilePress = () => {
+    console.log("Profile pressed");
+    // Navigate to profile/settings page where logout is available
+    router.push("/(profile)/ProfileScreen");
+  };
+
+  const handleNotificationPress = () => {
+    console.log("Notifications pressed");
+    // Navigate to notifications
+  };
+
+  const handleSearchSubmit = () => {
+    console.log("Search:", searchQuery);
+    // Handle search logic
+  };
+
+  const handleFilterPress = () => {
+    console.log("Filter pressed");
+    // Show filter modal
+  };
+
+  const handleCategorySelect = (category) => {
+    setSelectedCategory(category.id);
+    console.log("Category selected:", category.name);
+
+    // Navigate to category screen with props
+    router.push({
+      pathname: "/(category)/CategoryScreen",
+      params: {
+        categoryId: category.id,
+        categoryName: category.name,
+        categoryIcon: category.icon,
+        categoryColor: category.color,
+      },
+    });
+  };
+
+  const handleProductPress = (product) => {
+    console.log("Product pressed:", product.name);
+    // Navigate to product detail
+  };
+
+  const handleActionPress = (action) => {
+    console.log("Action pressed:", action.title);
+    // Handle different actions (removed logout from here)
+    switch (action.title) {
+      case "Track Order":
+        // Navigate to order tracking
+        break;
+      case "Wallet":
+        // Navigate to wallet
+        break;
+      case "Support":
+        // Navigate to support
+        break;
+      case "Favorites":
+        // Navigate to favorites
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleScroll = (event) => {
+    const scrollY = event.nativeEvent.contentOffset.y;
+    // Show sticky search when header starts to scroll away (approximate header height is ~200)
+    setShowStickySearch(scrollY > 150);
+  };
+
+  const handleSeeAllPress = (section) => {
+    console.log("See all pressed for:", section);
+    // Navigate to respective listing page
   };
 
   const handleLogout = async () => {
@@ -45,7 +230,7 @@ const MainScreen = () => {
   };
 
   // Show loading while checking auth
-  if (isLoading) {
+  if (isLoading || loading) {
     return (
       <SafeAreaView style={[styles.container, styles.centerContent]}>
         <Text style={styles.loadingText}>Loading...</Text>
@@ -54,202 +239,111 @@ const MainScreen = () => {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="dark" />
+    <View style={styles.container}>
+      <StatusBar style="dark" backgroundColor="rgba(255, 107, 53, 0.1)" />
 
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.welcomeText}>
-          {isAuthenticated
-            ? `Welcome back, ${user?.firstName || "User"}!`
-            : "Welcome to"}
-        </Text>
-        <Text style={styles.appName}>BalaJi Foods</Text>
-        <Text style={styles.subtitle}>
-          Authentic Flavors, Modern Experience
-        </Text>
-      </View>
+      <ScrollView
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[1]} // Makes the second element (StickySearch) sticky
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
+      >
+        {/* Modern Header with integrated search - this will scroll away */}
+        <ModernHeader
+          onProfilePress={handleProfilePress}
+          onNotificationPress={handleNotificationPress}
+          notificationCount={3}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
 
-      {/* Main Content */}
-      <View style={styles.content}>
-        <View style={styles.logoContainer}>
-          <Text style={styles.logoEmoji}>🍽️</Text>
-          <Text style={styles.logoText}>BF</Text>
-        </View>
+        {/* Sticky Search - this will become sticky when header scrolls away */}
+        <StickySearch
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          isVisible={showStickySearch}
+        />
 
-        <Text style={styles.description}>
-          Discover delicious food from our restaurant. Order online for pickup
-          or delivery.
-        </Text>
+        {/* Categories */}
+        {categories.length > 0 ? (
+          <CategoryList
+            categories={categories}
+            selectedCategory={selectedCategory}
+            onSelectCategory={handleCategorySelect}
+          />
+        ) : (
+          <View style={styles.emptyCategories}>
+            <Text style={styles.emptyCategoriesText}>
+              {loading ? "Loading categories..." : "No categories available"}
+            </Text>
+          </View>
+        )}
 
-        {/* Action Buttons */}
-        <View style={styles.buttonContainer}>
-          {isAuthenticated ? (
-            <>
-              <TouchableOpacity
-                style={[styles.button, styles.primaryButton]}
-                onPress={() => {
-                  // Navigate to main app/menu
-                  console.log("Navigate to main app");
-                }}
-              >
-                <Text style={[styles.buttonText, styles.primaryButtonText]}>
-                  Browse Menu
-                </Text>
-              </TouchableOpacity>
+        {/* Quick Actions */}
+        <QuickActionsGrid
+          actions={quickActions}
+          onActionPress={handleActionPress}
+        />
 
-              <TouchableOpacity
-                style={[styles.button, styles.secondaryButton]}
-                onPress={handleLogout}
-              >
-                <Text style={[styles.buttonText, styles.secondaryButtonText]}>
-                  Logout
-                </Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <TouchableOpacity
-                style={[styles.button, styles.primaryButton]}
-                onPress={navigateToAuth}
-              >
-                <Text style={[styles.buttonText, styles.primaryButtonText]}>
-                  Get Started
-                </Text>
-              </TouchableOpacity>
+        {/* Trending Section */}
+        <TrendingSection
+          items={trendingItems}
+          onItemPress={handleProductPress}
+          onSeeAllPress={() => handleSeeAllPress("trending")}
+        />
 
-              <TouchableOpacity
-                style={[styles.button, styles.secondaryButton]}
-                onPress={() => {
-                  // Navigate to menu or browse without login
-                  console.log("Browse menu");
-                }}
-              >
-                <Text style={[styles.buttonText, styles.secondaryButtonText]}>
-                  Browse Menu
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-      </View>
+        {/* Deals Section */}
+        <DealsSection
+          items={dealItems}
+          onItemPress={handleProductPress}
+          onSeeAllPress={() => handleSeeAllPress("deals")}
+        />
 
-      {/* Footer */}
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          Experience the best flavors in town
-        </Text>
-      </View>
-    </SafeAreaView>
+        {/* Recommended Section */}
+        <RecommendedSection
+          items={recommendedItems}
+          onItemPress={handleProductPress}
+          onSeeAllPress={() => handleSeeAllPress("recommended")}
+        />
+
+        {/* Bottom Spacing */}
+        <View style={styles.bottomSpacing} />
+      </ScrollView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: "#F8F9FA",
   },
-  header: {
-    alignItems: "center",
-    paddingTop: theme.spacing.xl,
-    paddingHorizontal: theme.spacing.md,
-  },
-  welcomeText: {
-    fontSize: theme.fonts.sizes.lg,
-    color: theme.colors.textSecondary,
-    fontWeight: theme.fonts.weights.regular,
-  },
-  appName: {
-    fontSize: theme.fonts.sizes["4xl"],
-    color: theme.colors.primary,
-    fontWeight: theme.fonts.weights.bold,
-    marginVertical: theme.spacing.xs,
-  },
-  subtitle: {
-    fontSize: theme.fonts.sizes.base,
-    color: theme.colors.textSecondary,
-    textAlign: "center",
-    fontWeight: theme.fonts.weights.medium,
-  },
-  content: {
+  scrollView: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: theme.spacing.xl,
-  },
-  logoContainer: {
-    width: 100,
-    height: 100,
-    backgroundColor: theme.colors.primaryLight,
-    borderRadius: 50,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: theme.spacing.xl,
-    ...theme.shadows.medium,
-  },
-  logoEmoji: {
-    fontSize: 32,
-    marginBottom: -4,
-  },
-  logoText: {
-    fontSize: theme.fonts.sizes.lg,
-    fontWeight: theme.fonts.weights.bold,
-    color: theme.colors.white,
-  },
-  description: {
-    fontSize: theme.fonts.sizes.base,
-    color: theme.colors.textSecondary,
-    textAlign: "center",
-    lineHeight: theme.fonts.lineHeights.relaxed,
-    marginBottom: theme.spacing.xl,
-    paddingHorizontal: theme.spacing.md,
-  },
-  buttonContainer: {
-    width: "100%",
-    gap: theme.spacing.md,
-  },
-  button: {
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.xl,
-    borderRadius: theme.borderRadius.md,
-    alignItems: "center",
-    ...theme.shadows.small,
-  },
-  primaryButton: {
-    backgroundColor: theme.colors.primary,
-  },
-  secondaryButton: {
-    backgroundColor: theme.colors.transparent,
-    borderWidth: 2,
-    borderColor: theme.colors.primary,
-  },
-  buttonText: {
-    fontSize: theme.fonts.sizes.base,
-    fontWeight: theme.fonts.weights.semiBold,
-  },
-  primaryButtonText: {
-    color: theme.colors.white,
-  },
-  secondaryButtonText: {
-    color: theme.colors.primary,
-  },
-  footer: {
-    paddingBottom: theme.spacing.xl,
-    paddingHorizontal: theme.spacing.md,
-    alignItems: "center",
-  },
-  footerText: {
-    fontSize: theme.fonts.sizes.sm,
-    color: theme.colors.textLight,
-    textAlign: "center",
   },
   centerContent: {
     justifyContent: "center",
     alignItems: "center",
   },
   loadingText: {
-    fontSize: theme.fonts.sizes.base,
+    fontSize: 16,
     color: theme.colors.textSecondary,
+    fontWeight: "500",
+  },
+  emptyCategories: {
+    padding: 20,
+    alignItems: "center",
+    marginVertical: 10,
+  },
+  emptyCategoriesText: {
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    fontStyle: "italic",
+  },
+  bottomSpacing: {
+    height: 60,
+    backgroundColor: "#F8F9FA",
   },
 });
 
